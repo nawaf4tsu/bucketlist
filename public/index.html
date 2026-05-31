@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bucket List</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #1a1208;
+  --parchment: #f5efe6;
+  --warm: #c8a96e;
+  --rust: #b85c3a;
+  --sage: #6b8c6e;
+  --cream: #fdf8f0;
+  --shadow: rgba(26,18,8,0.12);
+  --err: #c0392b;
+  --ok: #27ae60;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--parchment);
+  color: var(--ink);
+  font-family: 'DM Sans', sans-serif;
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse at 20% 10%, rgba(200,169,110,0.18) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 90%, rgba(107,140,110,0.13) 0%, transparent 50%);
+}
+.page { display: none; animation: fadeIn 0.4s ease; }
+.page.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* AUTH */
+.auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.auth-card {
+  background: var(--cream);
+  border-radius: 20px;
+  box-shadow: 0 8px 48px var(--shadow), 0 1px 0 rgba(255,255,255,0.8) inset;
+  padding: 48px 40px 40px;
+  width: 100%; max-width: 420px;
+  position: relative; overflow: hidden;
+}
+.auth-card::before {
+  content: '✦'; position: absolute; top: -20px; right: -20px;
+  font-size: 120px; color: rgba(200,169,110,0.07); pointer-events: none; line-height: 1;
+}
+.auth-logo { text-align: center; margin-bottom: 32px; }
+.auth-logo .sub { font-family: 'Playfair Display', serif; font-style: italic; font-size: 12px; color: var(--warm); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 8px; }
+.auth-logo h1 { font-family: 'Playfair Display', serif; font-size: 32px; font-weight: 700; line-height: 1.15; }
+.auth-logo h1 span { color: var(--rust); }
+.auth-logo p { font-size: 13px; color: rgba(26,18,8,0.5); margin-top: 6px; }
+
+.field { margin-bottom: 18px; }
+.field label { display: block; font-size: 12px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 7px; }
+.field input {
+  width: 100%; padding: 13px 16px;
+  border: 1.5px solid rgba(200,169,110,0.3); border-radius: 10px;
+  font-family: 'DM Sans', sans-serif; font-size: 15px; color: var(--ink);
+  background: white; outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.field input:focus { border-color: var(--warm); box-shadow: 0 0 0 3px rgba(200,169,110,0.15); }
+.field input.error { border-color: var(--err); }
+.field input.success { border-color: var(--ok); }
+.field-msg { font-size: 12px; margin-top: 5px; min-height: 16px; display: flex; align-items: center; gap: 5px; }
+.field-msg.err { color: var(--err); }
+.field-msg.ok  { color: var(--ok); }
+.field-msg.checking { color: var(--warm); }
+
+.btn-primary {
+  width: 100%; padding: 14px;
+  background: var(--rust); color: white; border: none; border-radius: 10px;
+  font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600;
+  letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+  transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+  box-shadow: 0 4px 14px rgba(184,92,58,0.3); margin-top: 8px;
+}
+.btn-primary:hover:not(:disabled) { background: #a04f30; box-shadow: 0 6px 20px rgba(184,92,58,0.35); }
+.btn-primary:active:not(:disabled) { transform: scale(0.98); }
+.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.auth-switch { text-align: center; margin-top: 22px; font-size: 13px; color: rgba(26,18,8,0.55); }
+.auth-switch a { color: var(--rust); font-weight: 600; text-decoration: none; cursor: pointer; }
+.auth-switch a:hover { text-decoration: underline; }
+
+.auth-err {
+  background: rgba(192,57,43,0.08); border: 1px solid rgba(192,57,43,0.25);
+  border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--err);
+  margin-bottom: 16px; display: none;
+}
+.auth-err.show { display: block; }
+
+.spinner {
+  display: inline-block; width: 14px; height: 14px;
+  border: 2px solid rgba(255,255,255,0.4); border-top-color: white;
+  border-radius: 50%; animation: spin 0.6s linear infinite;
+  vertical-align: middle; margin-right: 6px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* APP */
+.app-wrap { max-width: 860px; margin: 0 auto; padding: 0 20px 80px; }
+header { display: flex; align-items: center; justify-content: space-between; padding: 36px 0 24px; gap: 16px; flex-wrap: wrap; }
+.header-left .greeting { font-family: 'Playfair Display', serif; font-style: italic; font-size: 12px; color: var(--warm); letter-spacing: 2.5px; text-transform: uppercase; margin-bottom: 4px; }
+.header-left h1 { font-family: 'Playfair Display', serif; font-size: clamp(26px, 4vw, 40px); font-weight: 700; }
+.header-left h1 span { color: var(--rust); }
+.btn-signout {
+  display: flex; align-items: center; gap: 7px; padding: 9px 18px;
+  background: transparent; border: 1.5px solid rgba(200,169,110,0.35); border-radius: 100px;
+  font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+  color: var(--ink); cursor: pointer; transition: all 0.2s;
+}
+.btn-signout:hover { background: rgba(184,92,58,0.07); border-color: var(--rust); color: var(--rust); }
+
+.stats-bar { display: flex; margin-bottom: 24px; background: var(--cream); border-radius: 14px; box-shadow: 0 2px 16px var(--shadow); overflow: hidden; }
+.stat { flex: 1; text-align: center; padding: 18px 12px; border-right: 1px solid rgba(200,169,110,0.15); }
+.stat:last-child { border-right: none; }
+.stat-num { font-family: 'Playfair Display', serif; font-size: 26px; font-weight: 700; color: var(--rust); display: block; }
+.stat-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--warm); font-weight: 600; }
+
+.card { background: var(--cream); border-radius: 16px; box-shadow: 0 4px 30px var(--shadow), 0 1px 0 rgba(255,255,255,0.8) inset; overflow: hidden; margin-bottom: 24px; }
+.card-header { padding: 18px 28px 16px; border-bottom: 1px solid rgba(200,169,110,0.2); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.card-title { font-family: 'Playfair Display', serif; font-size: 17px; font-weight: 700; }
+
+.toggle-wrap { display: flex; align-items: center; gap: 8px; background: rgba(200,169,110,0.1); border: 1px solid rgba(200,169,110,0.25); border-radius: 100px; padding: 4px 14px 4px 4px; }
+.toggle-label { font-size: 12px; font-weight: 500; }
+.toggle { position: relative; width: 36px; height: 20px; flex-shrink: 0; }
+.toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+.toggle-track { position: absolute; inset: 0; background: rgba(200,169,110,0.3); border-radius: 100px; cursor: pointer; transition: background 0.25s; }
+.toggle-track::after { content: ''; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; background: white; border-radius: 50%; transition: transform 0.25s; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+.toggle input:checked + .toggle-track { background: var(--rust); }
+.toggle input:checked + .toggle-track::after { transform: translateX(16px); }
+.mode-badge { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--rust); background: rgba(184,92,58,0.1); padding: 2px 8px; border-radius: 100px; }
+
+.input-section { padding: 20px 28px; }
+textarea { width: 100%; font-family: 'DM Sans', sans-serif; font-size: 15px; color: var(--ink); background: white; border: 1.5px solid rgba(200,169,110,0.3); border-radius: 10px; padding: 14px 16px; resize: vertical; outline: none; transition: border-color 0.2s, box-shadow 0.2s; line-height: 1.6; min-height: 110px; }
+textarea:focus { border-color: var(--warm); box-shadow: 0 0 0 3px rgba(200,169,110,0.15); }
+.input-hint { font-size: 12px; color: var(--warm); margin-top: 7px; }
+.add-btn { margin-top: 12px; width: 100%; padding: 13px; background: var(--rust); color: white; border: none; border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: background 0.2s, transform 0.1s; box-shadow: 0 4px 14px rgba(184,92,58,0.3); }
+.add-btn:hover:not(:disabled) { background: #a04f30; }
+.add-btn:active:not(:disabled) { transform: scale(0.98); }
+.add-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.filter-bar { display: flex; gap: 8px; padding: 0 28px 18px; flex-wrap: wrap; }
+.filter-btn { padding: 5px 15px; border-radius: 100px; border: 1.5px solid rgba(200,169,110,0.3); background: transparent; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; color: var(--ink); cursor: pointer; transition: all 0.2s; }
+.filter-btn.active, .filter-btn:hover { background: var(--warm); color: white; border-color: var(--warm); }
+
+.progress-wrap { padding: 0 28px 18px; }
+.progress-label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 500; margin-bottom: 7px; }
+.progress-bar { height: 6px; background: rgba(200,169,110,0.2); border-radius: 100px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--warm), var(--sage)); border-radius: 100px; transition: width 0.5s cubic-bezier(0.4,0,0.2,1); }
+
+.list-section { padding: 0 28px 24px; }
+.empty-state { text-align: center; padding: 44px 20px; color: rgba(26,18,8,0.35); }
+.empty-icon { font-size: 44px; margin-bottom: 10px; }
+.empty-state p { font-size: 14px; font-style: italic; }
+
+.bucket-item { display: flex; align-items: flex-start; gap: 13px; padding: 15px 0; border-bottom: 1px solid rgba(200,169,110,0.15); animation: fadeSlide 0.35s ease both; transition: opacity 0.3s; }
+.bucket-item:last-child { border-bottom: none; }
+.bucket-item.done { opacity: 0.5; }
+.bucket-item.done .item-text { text-decoration: line-through; }
+@keyframes fadeSlide { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.check-btn { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(200,169,110,0.5); background: transparent; cursor: pointer; flex-shrink: 0; margin-top: 2px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; color: transparent; font-size: 12px; }
+.check-btn:hover { border-color: var(--sage); color: var(--sage); }
+.bucket-item.done .check-btn { background: var(--sage); border-color: var(--sage); color: white; }
+
+.item-body { flex: 1; min-width: 0; }
+.item-text { font-size: 15px; line-height: 1.55; word-break: break-word; }
+.item-meta { font-size: 11px; color: var(--warm); margin-top: 3px; }
+
+.item-actions { display: flex; gap: 6px; flex-shrink: 0; opacity: 0; transition: opacity 0.2s; }
+.bucket-item:hover .item-actions { opacity: 1; }
+.icon-btn { width: 28px; height: 28px; border: none; background: transparent; cursor: pointer; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: red; transition: all 0.15s; font-size: 13px; }
+.icon-btn:hover { background: rgba(200,169,110,0.15); color: var(--rust); }
+.item-num { font-family: 'Playfair Display', serif; font-style: italic; font-size: 12px; color: rgba(200,169,110,0.6); min-width: 20px; margin-top: 4px; flex-shrink: 0; }
+
+.loading-overlay { position: fixed; inset: 0; background: rgba(245,239,230,0.9); display: flex; align-items: center; justify-content: center; z-index: 999; backdrop-filter: blur(4px); }
+.loading-spinner { width: 40px; height: 40px; border: 3px solid rgba(200,169,110,0.3); border-top-color: var(--rust); border-radius: 50%; animation: spin 0.7s linear infinite; margin: 0 auto 14px; }
+.loading-txt { font-family: 'Playfair Display', serif; font-style: italic; color: var(--warm); font-size: 15px; text-align: center; }
+
+.toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--ink); color: white; padding: 11px 22px; border-radius: 100px; font-size: 13px; font-weight: 500; z-index: 9999; transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1); white-space: nowrap; pointer-events: none; }
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 480px) {
+  .auth-card { padding: 36px 24px 32px; }
+  .card-header, .input-section, .list-section, .filter-bar, .progress-wrap { padding-left: 20px; padding-right: 20px; }
+}
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div>
+    <div class="loading-spinner"></div>
+    <div class="loading-txt">Loading your dreams…</div>
+  </div>
+</div>
+
+<!-- SIGN UP -->
+<div class="page" id="pageSignup">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <div class="sub">✦ Welcome ✦</div>
+        <h1>Bucket <span>List</span></h1>
+        <p>Create an account to save your dreams</p>
+      </div>
+      <div class="auth-err" id="signupErr"></div>
+      <div class="field">
+        <label>Username</label>
+        <input type="text" id="signupUsername" placeholder="e.g. adventurer42" autocomplete="off" oninput="checkUsername(this.value)">
+        <div class="field-msg" id="usernameMsg"></div>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="signupPassword" placeholder="At least 6 characters" oninput="validateSignupForm()">
+        <div class="field-msg" id="passwordMsg"></div>
+      </div>
+      <div class="field">
+        <label>Confirm Password</label>
+        <input type="password" id="signupConfirm" placeholder="Repeat your password" oninput="validateSignupForm()">
+        <div class="field-msg" id="confirmMsg"></div>
+      </div>
+      <button class="btn-primary" id="signupBtn" onclick="doSignup()" disabled>Create Account</button>
+      <div class="auth-switch">Already have an account? <a onclick="showPage('pageSignin')">Sign in →</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- SIGN IN -->
+<div class="page" id="pageSignin">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <div class="sub">✦ Welcome back ✦</div>
+        <h1>Bucket <span>List</span></h1>
+        <p>Sign in to continue your journey</p>
+      </div>
+      <div class="auth-err" id="signinErr"></div>
+      <div class="field">
+        <label>Username</label>
+        <input type="text" id="signinUsername" placeholder="Your username" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="signinPassword" placeholder="Your password" onkeydown="if(event.key==='Enter') doSignin()">
+      </div>
+      <button class="btn-primary" id="signinBtn" onclick="doSignin()">Sign In</button>
+      <div class="auth-switch">Don't have an account? <a onclick="showPage('pageSignup')">Sign up →</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="page" id="pageApp">
+  <div class="app-wrap">
+    <header>
+      <div class="header-left">
+        <div class="greeting">✦ Your Dreams ✦</div>
+        <h1 id="appTitle">My Bucket <span>List</span></h1>
+      </div>
+      <button class="btn-signout" onclick="doSignout()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        Sign out
+      </button>
+    </header>
+
+    <div class="stats-bar">
+      <div class="stat"><span class="stat-num" id="statTotal">0</span><span class="stat-label">Dreams</span></div>
+      <div class="stat"><span class="stat-num" id="statDone">0</span><span class="stat-label">Done</span></div>
+      <div class="stat"><span class="stat-num" id="statLeft">0</span><span class="stat-label">To Go</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Add to the list</div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="mode-badge" id="modeBadge">Line Mode</span>
+          <div class="toggle-wrap">
+            <label class="toggle">
+              <input type="checkbox" id="modeToggle" checked onchange="toggleMode()">
+              <span class="toggle-track"></span>
+            </label>
+            <span class="toggle-label">One per line</span>
+          </div>
+        </div>
+      </div>
+      <div class="input-section">
+        <textarea id="inputBox" placeholder="• Visit the Northern Lights&#10;• Learn to surf&#10;• Watch a sunrise on a mountaintop"></textarea>
+        <div class="input-hint" id="inputHint">↵ Each line becomes a separate item &nbsp;·&nbsp; Ctrl+Enter to submit</div>
+        <button class="add-btn" id="addBtn" onclick="addItems()">✦ Add to Bucket List</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">The Dream Board</div></div>
+      <div class="progress-wrap" id="progressWrap" style="display:none">
+        <div class="progress-label"><span>Progress</span><span id="progressText">0 / 0 completed</span></div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      </div>
+      <div class="filter-bar" id="filterBar" style="display:none">
+        <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+        <button class="filter-btn" onclick="setFilter('todo',this)">To Do</button>
+        <button class="filter-btn" onclick="setFilter('done',this)">Done ✓</button>
+      </div>
+      <div class="list-section">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">✦</div>
+          <p>Your bucket list is waiting.<br>What do you dream of doing?</p>
+        </div>
+        <div id="itemsList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let items = [];
+let filter = 'all';
+let usernameAvailable = false;
+let usernameCheckTimer = null;
+
+// ── INIT: ask server if we're already logged in ──────────────────────────────
+async function init() {
+  try {
+    const r = await fetch('/api/auth/me');
+    const d = await r.json();
+    if (d.loggedIn) {
+      setAppUsername(d.username);
+      await loadItems();
+      showPage('pageApp');
+    } else {
+      showPage('pageSignup');
+    }
+  } catch {
+    showPage('pageSignup');
+  }
+  document.getElementById('loadingOverlay').style.display = 'none';
+}
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function setAppUsername(name) {
+  document.getElementById('appTitle').innerHTML = `${name}'s Bucket <span>List</span>`;
+}
+
+// ── USERNAME CHECK ───────────────────────────────────────────────────────────
+function checkUsername(val) {
+  const msg = document.getElementById('usernameMsg');
+  const inp = document.getElementById('signupUsername');
+  usernameAvailable = false;
+  validateSignupForm();
+  clearTimeout(usernameCheckTimer);
+  val = val.trim().toLowerCase();
+
+  if (!val) { msg.innerHTML = ''; inp.className = ''; return; }
+  if (val.length < 3) { msg.innerHTML = '<span>✕</span> At least 3 characters'; msg.className = 'field-msg err'; inp.className = 'error'; return; }
+  if (!/^[a-z0-9_]+$/.test(val)) { msg.innerHTML = '<span>✕</span> Letters, numbers, underscores only'; msg.className = 'field-msg err'; inp.className = 'error'; return; }
+
+  msg.innerHTML = '<span>◌</span> Checking…'; msg.className = 'field-msg checking'; inp.className = '';
+
+  usernameCheckTimer = setTimeout(async () => {
+    try {
+      const r = await fetch(`/api/auth/check-username/${val}`);
+      const d = await r.json();
+      if (d.available) {
+        msg.innerHTML = '<span>✓</span> Username available!'; msg.className = 'field-msg ok'; inp.className = 'success';
+        usernameAvailable = true;
+      } else {
+        msg.innerHTML = '<span>✕</span> Username already taken'; msg.className = 'field-msg err'; inp.className = 'error';
+        usernameAvailable = false;
+      }
+    } catch { msg.innerHTML = ''; msg.className = 'field-msg'; inp.className = ''; }
+    validateSignupForm();
+  }, 500);
+}
+
+function validateSignupForm() {
+  const pw = document.getElementById('signupPassword').value;
+  const cf = document.getElementById('signupConfirm').value;
+  const pwMsg = document.getElementById('passwordMsg');
+  const cfMsg = document.getElementById('confirmMsg');
+  let pwOk = false, cfOk = false;
+
+  if (!pw) { pwMsg.innerHTML = ''; pwMsg.className = 'field-msg'; }
+  else if (pw.length < 6) { pwMsg.innerHTML = '<span>✕</span> At least 6 characters'; pwMsg.className = 'field-msg err'; }
+  else { pwMsg.innerHTML = '<span>✓</span> Good password'; pwMsg.className = 'field-msg ok'; pwOk = true; }
+
+  if (!cf) { cfMsg.innerHTML = ''; cfMsg.className = 'field-msg'; }
+  else if (cf !== pw) { cfMsg.innerHTML = '<span>✕</span> Passwords don\'t match'; cfMsg.className = 'field-msg err'; }
+  else { cfMsg.innerHTML = '<span>✓</span> Passwords match'; cfMsg.className = 'field-msg ok'; cfOk = true; }
+
+  document.getElementById('signupBtn').disabled = !(usernameAvailable && pwOk && cfOk);
+}
+
+// ── SIGN UP ──────────────────────────────────────────────────────────────────
+async function doSignup() {
+  const btn = document.getElementById('signupBtn');
+  const errEl = document.getElementById('signupErr');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Creating account…';
+  errEl.classList.remove('show');
+  try {
+    const r = await fetch('/api/auth/signup', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: document.getElementById('signupUsername').value.trim(), password: document.getElementById('signupPassword').value })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Signup failed');
+    setAppUsername(d.username);
+    await loadItems();
+    showPage('pageApp');
+    showToast(`✦ Welcome, ${d.username}!`);
+  } catch (err) {
+    errEl.textContent = err.message; errEl.classList.add('show');
+    btn.innerHTML = 'Create Account'; btn.disabled = false;
+  }
+}
+
+// ── SIGN IN ──────────────────────────────────────────────────────────────────
+async function doSignin() {
+  const btn = document.getElementById('signinBtn');
+  const errEl = document.getElementById('signinErr');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Signing in…';
+  errEl.classList.remove('show');
+  try {
+    const r = await fetch('/api/auth/signin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: document.getElementById('signinUsername').value.trim(), password: document.getElementById('signinPassword').value })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Sign in failed');
+    setAppUsername(d.username);
+    await loadItems();
+    showPage('pageApp');
+    showToast(`✦ Welcome back, ${d.username}!`);
+  } catch (err) {
+    errEl.textContent = err.message; errEl.classList.add('show');
+    btn.innerHTML = 'Sign In'; btn.disabled = false;
+  }
+}
+
+// ── SIGN OUT ─────────────────────────────────────────────────────────────────
+async function doSignout() {
+  await fetch('/api/auth/signout', { method: 'POST' });
+  items = [];
+  document.getElementById('signinUsername').value = '';
+  document.getElementById('signinPassword').value = '';
+  document.getElementById('signinErr').classList.remove('show');
+  document.getElementById('signinBtn').innerHTML = 'Sign In';
+  document.getElementById('signinBtn').disabled = false;
+  showPage('pageSignin');
+  showToast('Signed out');
+}
+
+// ── ITEMS ────────────────────────────────────────────────────────────────────
+async function loadItems() {
+  const r = await fetch('/api/items');
+  if (!r.ok) throw new Error('Not authenticated');
+  items = await r.json();
+  render();
+}
+
+async function addItems() {
+  const val = document.getElementById('inputBox').value.trim();
+  if (!val) { showToast('Nothing to add!'); return; }
+  const lineMode = document.getElementById('modeToggle').checked;
+  const texts = lineMode
+    ? val.split('\n').map(l => l.replace(/^[\s•\-\*]+/, '').trim()).filter(Boolean)
+    : [val];
+  const btn = document.getElementById('addBtn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const r = await fetch('/api/items', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ texts })
+    });
+    const created = await r.json();
+    if (!r.ok) throw new Error(created.error || 'Failed');
+    items = [...created, ...items];
+    render();
+    document.getElementById('inputBox').value = '';
+    showToast(texts.length > 1 ? `✦ ${texts.length} dreams added!` : '✦ Dream added!');
+  } catch (err) { showToast('Error: ' + err.message); }
+  finally { btn.disabled = false; btn.textContent = '✦ Add to Bucket List'; }
+}
+
+async function toggleDone(id) {
+  const item = items.find(i => i._id === id);
+  if (!item) return;
+  item.done = !item.done; render();
+  try {
+    const r = await fetch(`/api/items/${id}`, { method: 'PATCH' });
+    const updated = await r.json();
+    const idx = items.findIndex(i => i._id === id);
+    if (idx !== -1) items[idx] = updated;
+    render();
+  } catch { item.done = !item.done; render(); }
+}
+
+async function deleteItem(id) {
+  items = items.filter(i => i._id !== id); render();
+  try { await fetch(`/api/items/${id}`, { method: 'DELETE' }); showToast('Removed'); }
+  catch { await loadItems(); }
+}
+
+function toggleMode() {
+  const on = document.getElementById('modeToggle').checked;
+  document.getElementById('inputBox').placeholder = on
+    ? '• Visit the Northern Lights\n• Learn to surf\n• Watch a sunrise on a mountaintop'
+    : 'Write anything — a whole paragraph, a story, a dream adventure...';
+  document.getElementById('inputHint').textContent = on
+    ? '↵ Each line becomes a separate item · Ctrl+Enter to submit'
+    : 'Entire text saved as one item · Ctrl+Enter to submit';
+  document.getElementById('modeBadge').textContent = on ? 'Line Mode' : 'Paragraph Mode';
+}
+
+function setFilter(f, btn) {
+  filter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); render();
+}
+
+function render() {
+  const total = items.length, done = items.filter(i => i.done).length;
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statDone').textContent = done;
+  document.getElementById('statLeft').textContent = total - done;
+
+  const empty = document.getElementById('emptyState');
+  const filterBar = document.getElementById('filterBar');
+  const progressWrap = document.getElementById('progressWrap');
+
+  if (!total) { empty.style.display = 'block'; filterBar.style.display = 'none'; progressWrap.style.display = 'none'; document.getElementById('itemsList').innerHTML = ''; return; }
+  empty.style.display = 'none'; filterBar.style.display = 'flex'; progressWrap.style.display = 'block';
+
+  const pct = Math.round((done / total) * 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressText').textContent = `${done} / ${total} completed`;
+
+  const filtered = filter === 'all' ? items : filter === 'done' ? items.filter(i => i.done) : items.filter(i => !i.done);
+  document.getElementById('itemsList').innerHTML = filtered.map((item, idx) => `
+    <div class="bucket-item ${item.done ? 'done' : ''}">
+      <span class="item-num">${String(idx+1).padStart(2,'0')}</span>
+      <button class="check-btn" onclick="toggleDone('${item._id}')">✓</button>
+      <div class="item-body">
+        <div class="item-text">${esc(item.text)}</div>
+        <div class="item-meta">Added ${new Date(item.createdAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</div>
+      </div>
+      <div class="item-actions"><button class="icon-btn" onclick="deleteItem('${item._id}')">✕</button></div>
+    </div>`).join('');
+}
+
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === 'Enter' && document.getElementById('pageApp').classList.contains('active')) addItems();
+});
+
+init();
+</script>
+</body>
+</html>
