@@ -259,7 +259,7 @@ textarea:focus { border-color: var(--warm); box-shadow: 0 0 0 3px rgba(200,169,1
     <header>
       <div class="header-left">
         <div class="greeting">✦ Your Dreams ✦</div>
-        <h1 id="appTitle">My Bucket <span>List</span></h1>
+        <h1>My Bucket <span>List</span></h1>
       </div>
       <button class="btn-signout" onclick="doSignout()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -330,7 +330,6 @@ async function init() {
     const r = await fetch('/api/auth/me');
     const d = await r.json();
     if (d.loggedIn) {
-      setAppUsername(d.username);
       await loadItems();
       showPage('pageApp');
     } else {
@@ -345,10 +344,6 @@ async function init() {
 function showPage(id) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById(id).classList.add('active');
-}
-
-function setAppUsername(name) {
-  document.getElementById('appTitle').innerHTML = `${name}'s Bucket <span>List</span>`;
 }
 
 // ── USERNAME CHECK ───────────────────────────────────────────────────────────
@@ -413,10 +408,9 @@ async function doSignup() {
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || 'Signup failed');
-    setAppUsername(d.username);
     await loadItems();
     showPage('pageApp');
-    showToast(`✦ Welcome, ${d.username}!`);
+    showToast('✦ Account created!');
   } catch (err) {
     errEl.textContent = err.message; errEl.classList.add('show');
     btn.innerHTML = 'Create Account'; btn.disabled = false;
@@ -436,10 +430,9 @@ async function doSignin() {
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || 'Sign in failed');
-    setAppUsername(d.username);
     await loadItems();
     showPage('pageApp');
-    showToast(`✦ Welcome back, ${d.username}!`);
+    showToast('✦ Signed in!');
   } catch (err) {
     errEl.textContent = err.message; errEl.classList.add('show');
     btn.innerHTML = 'Sign In'; btn.disabled = false;

@@ -2,44 +2,64 @@ require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const session = require('express-session');
 const MongoStore = require('connect-mongo').default;
 const path = require('path');
+
 const dns = require('dns')
+let resolver = new dns.Resolver;
+dns.setServers(["8.8.8.8", '8.8.4.4'])
 
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-let resolver = new dns.Resolver;
-dns.setServers(["8.8.8.8", '8.8.4.4'])
+// ─── Username hashing (SHA-256) ───────────────────────────────────────────────
+const SALT = process.env.HASH_SALT || 'bucketlist-salt-2024';
+function hashUsername(value) {
+  return crypto.createHmac('sha256', SALT).update(value.toLowerCase()).digest('hex');
+}
 
-
-// ─── MongoDB Connection ───────────────────────────────────────────────────────
+// ─── MongoDB ──────────────────────────────────────────────────────────────────
 mongoose.connect(process.env.MONGODB_URI)
-  .then(() => console.log('✅ Connected to MongoDB'))
+  .then(async () => {
+    console.log('✅ Connected to MongoDB');
+    // Clean up displayName from existing user documents
+    try {
+      const result = await mongoose.connection.collection('users').updateMany(
+        {},
+        { $unset: { displayName: "" } }
+      );
+      if (result.modifiedCount > 0) {
+        console.log(`✅ Cleaned up ${result.modifiedCount} user documents (removed displayName)`);
+      }
+    } catch (err) {
+      console.warn('⚠️ Cleanup warning:', err.message);
+    }
+  })
   .catch(err => console.error('❌ MongoDB error:', err));
 
-// ─── Sessions (stored in MongoDB, no JWT secret needed) ──────────────────────
+// ─── Sessions ─────────────────────────────────────────────────────────────────
 app.use(session({
   secret: process.env.SESSION_SECRET || 'bucketlist-default-secret',
   resave: false,
   saveUninitialized: false,
   store: MongoStore.create({ mongoUrl: process.env.MONGODB_URI }),
-  cookie: { maxAge: 1000 * 60 * 60 * 24 * 7 } // 7 days
+  cookie: { maxAge: 1000 * 60 * 60 * 24 * 7 }
 }));
 
 // ─── Schemas ──────────────────────────────────────────────────────────────────
 const userSchema = new mongoose.Schema({
-  username: { type: String, required: true, unique: true, lowercase: true, trim: true },
-  password: { type: String, required: true },
-  createdAt: { type: Date, default: Date.now }
+  username:    { type: String, required: true, unique: true }, // SHA-256 hashed
+  password:    { type: String, required: true },               // bcrypt hashed
+  createdAt:   { type: Date, default: Date.now }
 });
 
 const itemSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  text: { type: String, required: true },
-  done: { type: Boolean, default: false },
+  userId:    { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  text:      { type: String, required: true },
+  done:      { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now }
 });
 
@@ -57,7 +77,8 @@ function auth(req, res, next) {
 // Check username availability
 app.get('/api/auth/check-username/:username', async (req, res) => {
   try {
-    const exists = await User.findOne({ username: req.params.username.toLowerCase() });
+    const hashed = hashUsername(req.params.username);
+    const exists = await User.findOne({ username: hashed });
     res.json({ available: !exists });
   } catch {
     res.status(500).json({ error: 'Server error' });
@@ -72,16 +93,18 @@ app.post('/api/auth/signup', async (req, res) => {
     if (username.length < 3) return res.status(400).json({ error: 'Username must be at least 3 characters' });
     if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
 
-    const exists = await User.findOne({ username: username.toLowerCase() });
+    const hashedUsername = hashUsername(username);
+    const exists = await User.findOne({ username: hashedUsername });
     if (exists) return res.status(409).json({ error: 'Username already taken' });
 
-    const hash = await bcrypt.hash(password, 12);
-    const user = await User.create({ username: username.toLowerCase(), password: hash });
+    const hashedPassword = await bcrypt.hash(password, 12); // bcrypt for password
+    const user = await User.create({
+      username: hashedUsername,
+      password: hashedPassword
+    });
 
     req.session.userId = user._id;
-    req.session.username = user.username;
-
-    res.status(201).json({ username: user.username });
+    res.status(201).json({ success: true });
   } catch (err) {
     if (err.code === 11000) return res.status(409).json({ error: 'Username already taken' });
     res.status(500).json({ error: 'Server error' });
@@ -94,16 +117,15 @@ app.post('/api/auth/signin', async (req, res) => {
     const { username, password } = req.body;
     if (!username || !password) return res.status(400).json({ error: 'Username and password required' });
 
-    const user = await User.findOne({ username: username.toLowerCase() });
+    const hashedUsername = hashUsername(username);
+    const user = await User.findOne({ username: hashedUsername });
     if (!user) return res.status(401).json({ error: 'Invalid username or password' });
 
-    const match = await bcrypt.compare(password, user.password);
+    const match = await bcrypt.compare(password, user.password); // bcrypt compare
     if (!match) return res.status(401).json({ error: 'Invalid username or password' });
 
     req.session.userId = user._id;
-    req.session.username = user.username;
-
-    res.json({ username: user.username });
+    res.json({ success: true });
   } catch {
     res.status(500).json({ error: 'Server error' });
   }
@@ -114,13 +136,9 @@ app.post('/api/auth/signout', (req, res) => {
   req.session.destroy(() => res.json({ success: true }));
 });
 
-// Get current session (used on page load)
+// Get current session
 app.get('/api/auth/me', (req, res) => {
-  if (req.session.userId) {
-    res.json({ loggedIn: true, username: req.session.username });
-  } else {
-    res.json({ loggedIn: false });
-  }
+  res.json({ loggedIn: !!req.session.userId });
 });
 
 // ─── Bucket List Routes ───────────────────────────────────────────────────────
